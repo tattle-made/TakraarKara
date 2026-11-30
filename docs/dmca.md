@@ -437,6 +437,8 @@ Most DMCA code lives in its own `dmca` folders. These are the few places outside
 
 The app uses one shared Google account for two things: sending emails through its Gmail, and storing documents in its Google Drive.
 
+This section covers what the app's code does. For Google's side (setting up the Google Cloud project, and the rules Google applies to the app), see docs/dmca-google-setup.md.
+
 - **Permissions asked for (scopes):** `gmail.send` to send emails, and `drive.file` to store documents. It also asks for `openid` and `userinfo.email`, only to read the account's email address. `drive.file` lets the app see only the files it created itself, not the rest of the account's Drive.
 - **Libraries:**
   - `google-auth-oauthlib`: its `Flow` class runs the sign-in. It builds Google's sign-in URL, and exchanges the code Google sends back for tokens.
@@ -475,11 +477,7 @@ The app uses one shared Google account for two things: sending emails through it
 ### Other details
 
 - `GET /google/status` tells the frontend whether Google is connected (any logged-in user can call it). `DELETE /google` disconnects it (admins only).
-- The Google OAuth client must be of type **Web application**, and its redirect URI must match the `GOOGLE_REDIRECT_URI` setting exactly.
-- **How long the connection lasts** (from [Google's OAuth docs](https://developers.google.com/identity/protocols/oauth2), "Refresh token expiration"):
-  - Google expires refresh tokens after 7 days for apps with the *External* user type in *Testing* status. For such an app, the admin would have to reconnect every week. The rule doesn't apply to *Internal* (Workspace) apps or to published apps.
-  - Apart from that, a refresh token has no fixed expiry. Google lists the cases where it stops working, e.g. the access was removed, it wasn't used for six months, the account's password was changed (because the token includes a Gmail scope), or a Workspace admin restricted Gmail or Drive for the app.
-  - In any of these cases, `get_credentials()` marks the connection broken and an admin reconnects.
+- **When Google refuses the refresh token** with `invalid_grant`, `get_credentials()` marks the connection broken and an admin reconnects. For the cases where Google does this, see "Google's rules for an Internal app" section in docs/dmca-google-setup.md.
 - **Drive:**
   - Every document goes into one Drive folder (named by `DRIVE_FOLDER_NAME`), which is created the first time a document is uploaded.
   - Each file can be at most 18 MB (`MAX_ATTACHMENT_MB`), and an email's documents together can be at most 18 MB too. Gmail's own limit is 25 MB, but it counts the size after encoding, which adds about a third.
@@ -626,11 +624,7 @@ Everything is under `/api/v1`. Any logged-in user can read everything and do the
 
 Also, `SECRET_KEY` should be **at least 32 bytes** long in production.
 
-**Google Cloud project (one-time):**
-1. Enable the **Gmail API** and the **Google Drive API**.
-2. Set up the OAuth consent screen, with the scopes `gmail.send` and `drive.file`.
-3. Create an OAuth client of type **Web application**, and add `GOOGLE_REDIRECT_URI` as an authorised redirect URI.
-4. Put the client id and secret in `.env`.
+**Google Cloud project (one-time):** follow "Setting up the Google Cloud project" section in docs/dmca-google-setup.md. It ends with the client id, client secret and redirect URI that go in `.env`.
 
 **Running it locally:**
 1. Start Postgres, run the migrations, and start the backend and the frontend as usual.
@@ -675,8 +669,10 @@ Also, `SECRET_KEY` should be **at least 32 bytes** long in production.
 - **No frontend tests.**
 - **Documents and profiles can't be deleted.**
 - **URLs are stored exactly as pasted,** so `x.com/a` and `https://www.x.com/a/` count as two different links. This is mostly harmless: links only belong to a case and its emails, so the worst case is the same link appearing twice in a case or an email. Normalising them is a to-do.
+- **Documents are tied to the connected Google account.** If the connected account or the OAuth client changes, documents uploaded before the change can't be opened anymore, and a draft that has one of them attached fails to send. See "Switching the Google account or client" section  in docs/dmca-google-setup.md.
 
 **Parked decisions:**
+- Store which Google account each document was uploaded to, so the UI can mark documents from a previously connected account and stop them from being attached to drafts.
 - Give each profile its own folder in Drive.
 - Block file types that Gmail refuses to send (e.g. `.exe`) at upload time.
 - Revisit "generated until edited" if users find it painful to add legal grounds after editing a body by hand.
