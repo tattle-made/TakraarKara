@@ -147,19 +147,17 @@ def generate_email(
     session: SessionDep,
     current_user: CurrentUserDep,
 ) -> EmailGenerateResponse:
-    # PII check temporarily disabled.
-    # safe_text, pii_was_found = check_pii(body.case_details)
+    safe_text, pii_was_found = check_pii(body.case_details)
 
-    # if pii_was_found:
-    #     raise HTTPException(
-    #         status_code=422,
-    #         detail={
-    #             "code": "pii_detected",
-    #             "message": "PII was detected. Please remove personal information and try again.",
-    #             "safe_text": safe_text,
-    #         }
-
-    #     )
+    if pii_was_found:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "pii_detected",
+                "message": "PII was detected. Please remove personal information and try again.",
+                "safe_text": safe_text,
+            },
+        )
 
     conversation = crud.create_conversation(
         session=session,
