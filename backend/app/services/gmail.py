@@ -1,8 +1,9 @@
 """Sending an email through the connected Gmail account.
 
-send_message() is the only code that calls Gmail's send. Outside production it
-always swaps the recipient for EMAIL_REDIRECT_TO, so dev and staging can't
-email real organizations' accounts.
+send_message() is the only code that calls Gmail's send. Whenever
+TEST_EMAIL_REDIRECT_TO is set, in any environment, it swaps the recipient for
+that address, so testing can't email real organizations' accounts. Outside
+production the setting is required, so there it always applies.
 """
 
 import io
@@ -36,16 +37,18 @@ class SentMessage:
 def redirected(to: str, subject: str) -> tuple[str, str]:
     """Where the email really goes, and its subject.
 
-    In production: unchanged. Elsewhere: to EMAIL_REDIRECT_TO, with the real
-    address in the subject, e.g. "[TEST → dmca@host.com] DMCA Takedown Request".
+    If TEST_EMAIL_REDIRECT_TO is set (in any environment, production
+    included): to that address, with the real address in the subject, e.g.
+    "[TEST → dmca@host.com] DMCA Takedown Request". Otherwise, in production:
+    unchanged.
     """
-    if settings.ENVIRONMENT == "production":
-        return to, subject
-    if not settings.EMAIL_REDIRECT_TO:
+    if settings.TEST_EMAIL_REDIRECT_TO:
+        return settings.TEST_EMAIL_REDIRECT_TO, f"[TEST → {to}] {subject}"
+    if settings.ENVIRONMENT != "production":
         # config.py already refuses to start like this; checked again here
         # because this is the last stop before a real email goes out
-        raise RuntimeError("EMAIL_REDIRECT_TO isn't set; not sending")
-    return settings.EMAIL_REDIRECT_TO, f"[TEST → {to}] {subject}"
+        raise RuntimeError("TEST_EMAIL_REDIRECT_TO isn't set; not sending")
+    return to, subject
 
 
 def build_message(email: OutgoingEmail) -> EmailMessage:

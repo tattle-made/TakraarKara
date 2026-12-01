@@ -532,13 +532,22 @@ def test_redirected_outside_production():
     )
 
 
-def test_not_redirected_in_production(monkeypatch):
+def test_redirected_in_production_when_set(monkeypatch):
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    assert redirected("dmca@cf.test", "DMCA") == (
+        "redirect@test.local",
+        "[TEST → dmca@cf.test] DMCA",
+    )
+
+
+def test_not_redirected_in_production_when_unset(monkeypatch):
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "TEST_EMAIL_REDIRECT_TO", None)
     assert redirected("dmca@cf.test", "DMCA") == ("dmca@cf.test", "DMCA")
 
 
 def test_no_redirect_address_refuses_to_send(monkeypatch):
-    monkeypatch.setattr(settings, "EMAIL_REDIRECT_TO", None)
+    monkeypatch.setattr(settings, "TEST_EMAIL_REDIRECT_TO", None)
     with pytest.raises(RuntimeError):
         redirected("dmca@cf.test", "DMCA")
 
@@ -567,8 +576,8 @@ def test_build_message():
 
 def test_settings_need_a_redirect_outside_production():
     with pytest.raises(ValidationError):
-        Settings(ENVIRONMENT="staging", EMAIL_REDIRECT_TO=None)  # type: ignore[call-arg]
+        Settings(ENVIRONMENT="staging", TEST_EMAIL_REDIRECT_TO=None)  # type: ignore[call-arg]
 
 
 def test_settings_in_production_need_no_redirect():
-    Settings(ENVIRONMENT="production", EMAIL_REDIRECT_TO=None)  # type: ignore[call-arg]
+    Settings(ENVIRONMENT="production", TEST_EMAIL_REDIRECT_TO=None)  # type: ignore[call-arg]

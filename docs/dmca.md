@@ -408,7 +408,7 @@ For someone new to this code, this order goes from the data, to the core decisio
 4. **Sending:**
    - `services/queue.py`: the oban worker, and `enqueue_sends`, which adds the jobs
    - `services/sending.py`: `send_email`, which sends one email and records the result
-   - `services/gmail.py`: builds the email message, and swaps the recipient outside production (see [Sending](#7-sending))
+   - `services/gmail.py`: builds the email message, and swaps the recipient for the test address when one is set (see [Sending](#7-sending))
    - `services/google_errors.py`: decides which Google errors are worth retrying
 5. **Google and file storage:**
    - `services/google_auth.py`: the Google connection flow, and getting fresh access tokens
@@ -422,7 +422,7 @@ For someone new to this code, this order goes from the data, to the core decisio
 ### Where DMCA plugs into the rest of the app
 
 Most DMCA code lives in its own `dmca` folders. These are the few places outside them that it touches:
-- `core/config.py`: the DMCA settings, and a startup check that refuses to run outside production unless `EMAIL_REDIRECT_TO` is set
+- `core/config.py`: the DMCA settings, and a startup check that refuses to run outside production unless `TEST_EMAIL_REDIRECT_TO` is set
 - `main.py`: starts the queue when the app starts, and stops it when the app stops (`lifespan`)
 - `api/main.py`: registers the DMCA routers
 - `alembic/env.py`: makes Alembic's autogenerate ignore oban's tables
@@ -534,11 +534,13 @@ When the user clicks Send (or Retry), the emails aren't sent during that request
     - **Why:** say the app crashes during the email's 4th (last) try. oban rescues the job, but it has no tries left, so oban gives up on it instead of running it again. Nothing ever marks the email `failed`, and Retry normally only shows on failed emails, so without this the email would stay in `sending` forever.
     - **Why 10 minutes:** a real send takes seconds, and oban's rescue takes about 5 minutes. So the button never shows on an email that's actually being sent, or is about to be rescued.
 
-### Never emailing real recipients outside production
+### Never emailing real recipients while testing
 
 While developing or testing, the app must never email a real organisation. There are two safeguards:
-- `config.py` refuses to start the app if `ENVIRONMENT` isn't `production` and `EMAIL_REDIRECT_TO` is empty.
-- `gmail.redirected()` sits on the only path to Gmail's send. Outside production, it replaces the To address with `EMAIL_REDIRECT_TO`, and adds `[TEST → real@address]` to the start of the subject, so the tester can see who it would have gone to.
+- `config.py` refuses to start the app if `ENVIRONMENT` isn't `production` and `TEST_EMAIL_REDIRECT_TO` is empty.
+- `gmail.redirected()` sits on the only path to Gmail's send. Whenever `TEST_EMAIL_REDIRECT_TO` is set, it replaces the To address with it, and adds `[TEST → real@address]` to the start of the subject, so the tester can see who it would have gone to. 
+
+**NOTE:** This applies in production too, so the feature can be tested on production with the variable set. Removing the variable there makes emails go to the real recipients.
 
 The database always keeps the real `to_address`.
 
@@ -615,7 +617,7 @@ Everything is under `/api/v1`. Any logged-in user can read everything and do the
 | `GOOGLE_CLIENT_SECRET` | yes | The Google OAuth client's secret. |
 | `GOOGLE_REDIRECT_URI` | yes | Where Google sends the browser back to: the backend's callback, e.g. `http://localhost:8000/api/v1/google/callback`. It must match the OAuth client's setting exactly. |
 | `TOKEN_ENCRYPTION_KEY` | yes | The key used to encrypt the refresh token (a Fernet key). Generate one with `uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
-| `EMAIL_REDIRECT_TO` | yes, outside production | Outside production, every email goes to this address instead of the real one. The app won't start without it outside production. |
+| `TEST_EMAIL_REDIRECT_TO` | yes, outside production | When set, every email goes to this address instead of the real one, in any environment. The app won't start without it outside production. In production, set it while testing and remove it to go live. |
 | `FRONTEND_HOST` | no (default `http://localhost:5173`) | Where the browser is sent after connecting Google. |
 | `STORAGE_BACKEND` | no (default `drive`) | Where documents are stored: `drive`, or `memory` for tests. |
 | `DRIVE_FOLDER_NAME` | no | The name of the Drive folder for documents. |

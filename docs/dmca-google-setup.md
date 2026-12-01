@@ -151,7 +151,7 @@ This happens when the connected mailbox changes, or when the app moves to a diff
 After setting up a new project or environment:
 1. On the Config page, connect Google with the organisation's mailbox. The Google card should show **Connected** and the mailbox's address.
 2. Upload a document to a profile and open it. Check that the folder named by `DRIVE_FOLDER_NAME` appears in the mailbox's Drive with the file inside.
-3. Send an email. Outside production it goes to `EMAIL_REDIRECT_TO`.
+3. Send an email. While `TEST_EMAIL_REDIRECT_TO` is set, it goes to that address.
 4. Disconnect and try connecting with an account outside the organisation. Google should show `org_internal`. Then reconnect the mailbox.
 5. About a week later, send again without reconnecting, to confirm the connection lasts.
 
