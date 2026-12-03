@@ -6,6 +6,7 @@ import pytest
 from sqlmodel import Session, select
 
 from app.models.dmca import Domain, DomainRecipient, RecipientEmail
+from app.models.dmca.recipient import clean_org_name, normalise_org_name
 from tests.conftest import auth_headers
 
 BASE = "/api/v1/dmca"
@@ -104,6 +105,52 @@ def test_patch_changes_only_sent_fields(client, admin):
     assert response.status_code == 200
     assert response.json()["name"] == "Cloudflare"
     assert response.json()["notes"] == "slow"
+
+
+# --- unique names ---
+
+
+def test_name_is_cleaned_but_keeps_its_casing(client, admin):
+    response = client.post(
+        f"{BASE}/recipients", json={"name": "  Name   Cheap "}, headers=admin
+    )
+    assert response.json()["name"] == "Name Cheap"
+
+
+def test_blank_name_is_422(client, admin):
+    response = client.post(f"{BASE}/recipients", json={"name": "   "}, headers=admin)
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("name", ["Namecheap", "NAMECHEAP", "  namecheap  "])
+def test_duplicate_name_is_409(client, admin, name):
+    make_recipient(client, admin, "Namecheap")
+    response = client.post(f"{BASE}/recipients", json={"name": name}, headers=admin)
+    assert response.status_code == 409
+    assert response.json()["detail"] == "An organization with this name already exists"
+
+
+def test_rename_to_a_taken_name_is_409(client, admin):
+    make_recipient(client, admin, "Namecheap")
+    other_id = make_recipient(client, admin, "GoDaddy")
+    response = client.patch(
+        f"{BASE}/recipients/{other_id}", json={"name": "namecheap"}, headers=admin
+    )
+    assert response.status_code == 409
+
+
+def test_rename_can_change_the_casing_of_its_own_name(client, admin):
+    recipient_id = make_recipient(client, admin, "namecheap")
+    response = client.patch(
+        f"{BASE}/recipients/{recipient_id}", json={"name": "Namecheap"}, headers=admin
+    )
+    assert response.status_code == 200
+    assert response.json()["name"] == "Namecheap"
+
+
+def test_name_rules_match_normalise_org_name():
+    assert normalise_org_name("  NAME   cheap ") == "name cheap"
+    assert clean_org_name("  NAME   cheap ") == "NAME cheap"
 
 
 def test_delete_recipient_removes_its_emails_and_links(client, session: Session, admin):
@@ -289,3 +336,24 @@ def test_resolve_drops_blanks_and_duplicates(client, member):
 
 def test_resolve_needs_domains_param(client, member):
     assert client.get(f"{BASE}/domains/resolve", headers=member).status_code == 422
+
+
+def test_emails_are_listed_oldest_first(client, session: Session, admin):
+    recipient_id = make_recipient(client, admin)
+    for address in ["b@cdn.test", "a@cdn.test", "c@cdn.test"]:
+        assert add_email(client, admin, recipient_id, address).status_code == 200
+    # make the middle one the oldest, so the order can't just be insertion order
+    second = session.exec(
+        select(RecipientEmail).where(RecipientEmail.address == "a@cdn.test")
+    ).one()
+    second.created_at = second.created_at.replace(year=2000)
+    session.add(second)
+    session.commit()
+    session.expire_all()
+
+    body = client.get(f"{BASE}/recipients/{recipient_id}", headers=admin).json()
+    assert [e["address"] for e in body["emails"]] == [
+        "a@cdn.test",
+        "b@cdn.test",
+        "c@cdn.test",
+    ]

@@ -13,6 +13,7 @@ from google.auth.exceptions import RefreshError
 from google_auth_oauthlib.flow import Flow
 from sqlmodel import Session, select
 
+from app.core.config import settings
 from app.core.crypto import decrypt, encrypt
 from app.models.dmca import GoogleConnection, GoogleConnectionStatus
 from app.services import google_auth
@@ -130,6 +131,17 @@ def test_callback_with_missing_scope(client, admin_user):
 
 def test_status_when_never_connected(client, member):
     assert client.get(f"{BASE}/status", headers=member).json()["connected"] is False
+
+
+def test_status_shows_the_test_redirect(client, member, monkeypatch):
+    # .env.test sets TEST_EMAIL_REDIRECT_TO=redirect@test.local
+    body = client.get(f"{BASE}/status", headers=member).json()
+    assert body["test_email_redirect_to"] == "redirect@test.local"
+
+    # unset (production, going live): no test mode
+    monkeypatch.setattr(settings, "TEST_EMAIL_REDIRECT_TO", None)
+    body = client.get(f"{BASE}/status", headers=member).json()
+    assert body["test_email_redirect_to"] is None
 
 
 def test_disconnect(client, session: Session, admin, member, admin_user):

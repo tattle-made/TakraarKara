@@ -48,3 +48,6 @@ class GoogleStatus(SQLModel):
     account_email: str | None = None
     connected_at: datetime | None = None
     last_error: str | None = None
+    # set while testing: every email goes to this address instead of the real
+    # recipient (TEST_EMAIL_REDIRECT_TO). None means emails go to real recipients
+    test_email_redirect_to: str | None = None
