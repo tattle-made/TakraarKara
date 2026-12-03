@@ -686,7 +686,7 @@ Everything is under `/api/v1`. Any logged-in user can read everything and do the
 | `GOOGLE_REDIRECT_URI` | yes | Where Google sends the browser back to: the backend's callback, e.g. `http://localhost:8000/api/v1/google/callback`. It must match the OAuth client's setting exactly. |
 | `TOKEN_ENCRYPTION_KEY` | yes | The key used to encrypt the refresh token (a Fernet key). Generate one with `uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
 | `TEST_EMAIL_REDIRECT_TO` | yes, outside production | When set, every email goes to this address instead of the real one, in any environment. The app won't start without it outside production. In production, set it while testing and remove it to go live. |
-| `FRONTEND_HOST` | no (default `http://localhost:5173`) | Where the browser is sent after connecting Google. |
+| `FRONTEND_HOST` | yes, in production (default `http://localhost:5173`) | The frontend's address, where the browser is sent back to after connecting Google. The default only works locally; in production, set it to the app's own address. |
 | `STORAGE_BACKEND` | no (default `drive`) | Where documents are stored: `drive`, or `memory` for tests. |
 | `DRIVE_FOLDER_NAME` | no | The name of the Drive folder for documents. |
 | `SEND_GAP_SECONDS` | no (default `3`) | The pause between two sends. |
