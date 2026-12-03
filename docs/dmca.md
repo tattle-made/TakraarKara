@@ -10,10 +10,11 @@
 6. [Google integration](#6-google-integration)
 7. [Sending](#7-sending)
 8. [Email template](#8-email-template)
-9. [API overview](#9-api-overview)
-10. [Setup](#10-setup)
-11. [Testing](#11-testing)
-12. [Known limits and parked items](#12-known-limits-and-parked-items)
+9. [Importing contacts from a spreadsheet](#9-importing-contacts-from-a-spreadsheet)
+10. [API overview](#10-api-overview)
+11. [Setup](#11-setup)
+12. [Testing](#12-testing)
+13. [Known limits and parked items](#13-known-limits-and-parked-items)
 ---
 
 ## 1. Summary
@@ -28,7 +29,7 @@ A user pastes the links where non-consensual content of a victim has been posted
 
 After sending, the user can mark which emails got a reply, and escalate to the next organisation in the chain (for example from the site owner to its CDN).
 
-Admins set up everything the users rely on in a Config page: the organisations, their email addresses, the sites, the legal clauses used in the emails, and the connection to the shared Google account.
+Admins set up everything the users rely on in a Config page: the organisations, their email addresses, the sites, the legal clauses used in the emails, and the connection to the shared Google account. Organisations, their addresses and their sites can also be imported in bulk from a spreadsheet.
 
 **Built with:** the backend (FastAPI, Postgres, an oban-py job queue, Gmail and Google Drive) and the frontend (React).
 
@@ -189,7 +190,7 @@ The 14 tables fall into two halves:
 - **Config**, set up by admins: who to email about which site, and the legal text to use. The tables are `dmca_recipient`, `dmca_recipient_email`, `dmca_domain`, `dmca_domain_recipient`, `dmca_legal_ground` and `dmca_google_connection`.
 - **Casework**, used by users: who the takedown is for, which links, and which emails were sent. The tables are `dmca_profile`, `dmca_attachment`, `dmca_case`, `dmca_case_link`, `dmca_email` and the email's 3 join tables.
 
-**Migrations added:** `005` to `012`. Migration `011` creates oban's tables, using the SQL that oban itself provides.
+**Migrations added:** `005` to `013`. Migration `011` creates oban's tables, using the SQL that oban itself provides. Migration `013` makes organisation names unique.
 
 Roles and address types are explained in [Key concepts](#2-key-concepts).
 
@@ -343,8 +344,9 @@ erDiagram
 - **A sent email doesn't depend on Config.** The organisation's name, the To address and the exact body are copied onto the email (`recipient_name`, `to_address`, `sent_body`), so the record stays correct even if Config changes later.
 - **Uniqueness rules:**
   - a URL can be in a case only once (`case_id, url`)
-  - a site can be in Config only once, ignoring case (`lower(domain)`)
-  - an address can be added only once per type, ignoring case (`lower(address), email_type`)
+  - an organisation's name can be used only once, ignoring case and extra spaces (`lower(name)`, after trimming and collapsing spaces). This index is Postgres-only, because SQLite, which the tests use, can't build it. The routes also check names before saving and return a 409.
+  - a site can be in Config only once, ignoring case and spaces at the ends (`lower(trim(domain))`)
+  - an address can be added only once per type, ignoring case and spaces at the ends (`lower(trim(address)), email_type`)
   - an organisation can have a given role for a site only once (`domain_id, recipient_id, relation`)
 - **What happens on delete:**
   - Deleting a profile deletes its cases, links, emails and documents along with it. There's no delete button or route for profiles yet, though.
@@ -372,6 +374,7 @@ A request goes route → CRUD → model → database. The routes handle HTTP (ch
 | `services/queue.py`, `sending.py`, `gmail.py`, `google_errors.py` | The send queue, sending one email, building the Gmail message, and sorting Google errors into retry or don't retry. |
 | `services/storage/` | The `Storage` interface (`save` and `get`), `DriveStorage` for real use, `MemoryStorage` for tests, and `get_storage()`, which picks one based on the `STORAGE_BACKEND` setting. |
 | `core/crypto.py` | Encrypts and decrypts the refresh token (Fernet). |
+| `services/contact_import.py` | The spreadsheet import: reads the file, works out what would happen to each row, and saves the new rows. |
 | `utils/links.py` | Splits pasted text into URLs and works out each URL's domain. |
 
 **Conventions:**
@@ -386,7 +389,7 @@ A request goes route → CRUD → model → database. The routes handle HTTP (ch
 |---|---|
 | `routes/_userLayout/dmca/` | The pages: the profiles list, a profile, new case, a case, the outbox, Config, and the layout with the tabs. |
 | `queries/dmca/` | The hooks that call the API, one file per area. Reads are named `xxxQueryOptions` and writes are `useXxx()` mutations. Query keys start with `["dmca", area]`. |
-| `dmca/components/` | The pieces the pages are built from: `ReviewDrafts`, `EmailList`, `EmailEditor`, `SendConfirmDialog`, `AddLinksFlow`, `CaseLinks`, `DocumentsPanel`, `RecipientsConfig`, `LegalGroundsConfig`, `GoogleCard`, `GoogleBanner` and a few more. |
+| `dmca/components/` | The pieces the pages are built from: `ReviewDrafts`, `EmailList`, `EmailEditor`, `SendConfirmDialog`, `AddLinksFlow`, `CaseLinks`, `DocumentsPanel`, `RecipientsConfig`, `ImportContactsDialog`, `LegalGroundsConfig`, `GoogleCard`, `GoogleBanner` and a few more. |
 | `dmca/types.ts` | The API's shapes as TypeScript types, written by hand in snake_case to match the backend. |
 | `dmca/errors.ts` | `toastError`, used as the `onError` of every mutation. It shows the backend's error message (`detail`) as a toast. |
 | `dmca/ui.ts`, `dmca/labels.ts` | Shared Tailwind classes, and the display labels for the enums. |
@@ -570,11 +573,73 @@ There is one standard template for every email. It lives in `services/template.p
   - The address type (dmca, abuse or general) only decides which inbox the email goes to. The text is the same for every type.
   - The attachments are real files attached to the email. They're listed in the app's UI, not written into the email's text.
 - **Edited by hand:** when the user types in the body and saves, the text is stored as `custom_body` and used as it is, until they click **Reset to template**. If the saved text is the same as the generated one (ignoring spaces at the start and end), it's not treated as an edit, and `custom_body` stays empty.
-- **`pick_address`** picks the To address for a new draft. If the user chose an address type on the review screen, that type is used. Otherwise the address-type order is used.
+- **`pick_address`** picks the To address for a new draft. If the user chose an address type on the review screen, that type is used. Otherwise the address-type order is used. If the organisation has two addresses of that type, the one added first is used.
 
 ---
 
-## 9. API overview
+## 9. Importing contacts from a spreadsheet
+
+Admins can add many organisations, their email addresses and their site links at once from a `.xlsx` file, instead of typing them into Config one by one. The import only adds: it never changes or deletes anything that's already in Config.
+
+### The file
+
+The file needs two tabs. The first row of each tab holds the column names.
+
+| Tab | Columns | What each row adds |
+|---|---|---|
+| **Emails** | `organization`, `email`, `type` | One email address of an organisation. `type` is `dmca`, `abuse`, `csam` or `general`. An organisation that isn't in Config yet is created along with its first email. |
+| **Domains** | `domain`, `role`, `organization` | One link between a site and an organisation. `role` is `website_owner`, `cdn`, `host` or `registrar`. The organisation must already be in Config, or be added by the Emails tab of the same file. |
+
+- The column is spelled `organization`, with a "z".
+- Tab and column names aren't case-sensitive, and the columns can be in any order. Extra columns and any other tabs are ignored.
+- Both tabs must be there. To import only emails or only site links, keep the other tab with just its column names.
+- A domain can also be written as a full link, such as `https://www.site.com/page`. It's read the same way as pasted links, so it becomes `site.com`.
+- Organisation notes aren't imported. Admins add them in Config.
+
+### Step by step
+
+1. **Opening the import.** On the Config page, the admin clicks **Import**. The frontend opens a dialog with a file picker and a short description of the two tabs.
+2. **Picking the file.** The admin picks a `.xlsx` file. The frontend keeps the file in memory and sends it to `POST /dmca/import/preview`.
+   - The backend reads the file (`read_workbook` in `services/contact_import.py`). It refuses a file over 5 MB (413), and a file that isn't a readable `.xlsx`, or is missing a tab or a column (422, with a message that says what's wrong).
+   - It reads each row as plain text, and keeps the row's number in the sheet so the admin can find it there. Empty rows are skipped.
+3. **Checking the rows.** Still in the same request, the backend works out what saving would do with each row (`check_rows`). It writes nothing.
+   - It checks the Emails rows first, from top to bottom. Each row is cleaned up (spaces trimmed, email and type lowercased) and gets a status: new, exists or error (see the table below).
+   - Then it checks the Domains rows the same way. A Domains row's organisation counts as found if it's already in Config, or if a **new** Emails row in this file creates it.
+   - For each row it also says whether the organisation is already in Config, and for Domains rows whether the site is. The frontend uses these for its labels.
+4. **Showing the preview.** The frontend shows two tables, Emails and Domains, with a count line above each. Every row shows its sheet row number, its values and what will happen to it, for example "New organization · new email", "Existing site · new link", "Already in Config", or "Error" with the reason underneath. Organisations that aren't in Config yet are marked "(new)".
+5. **Unticking rows.** Rows that would add something have a checkbox, ticked to start with. When the admin unticks or ticks a row, the frontend sends the file again to `POST /dmca/import/preview`, along with the row numbers to skip. The backend runs the same check, marks those rows as skipped and leaves them out. The frontend keeps showing the old preview, with "Checking…", until the new one arrives.
+6. **Importing.** The admin clicks **Import N rows**, where N is the number of rows that will be added. The button is disabled while a re-check is running, so what's saved always matches what's shown. The frontend sends the file and the skipped row numbers to `POST /dmca/import`.
+   - The backend reads and checks the file again, because it doesn't keep anything between requests. Then it saves only the new rows, all in one transaction (`save_rows`): it creates the new organisations with their first email, adds the other emails, creates the new sites (or reuses existing ones) and adds the links.
+   - If something clashes while saving, for example someone added the same email in Config in the meantime, nothing is saved and the backend returns 409 ("Config changed while importing. Preview the file again.").
+   - Otherwise it returns how many organisations, emails, sites and links it added.
+7. **After importing.** The frontend shows a toast with those counts, closes the dialog and refreshes Config, so the new contacts appear right away and the review screen can use them.
+
+### What each status means
+
+| Status | When | Saved? |
+|---|---|---|
+| new | The row adds something that isn't in Config yet. | Yes, if it's ticked |
+| exists | It's already in Config, or an earlier row in the file adds the same thing. | No (nothing to add) |
+| error | The row can't be added. The message says why. | No |
+| skipped | The admin unticked it. | No |
+
+A row is an **error** when:
+- the organisation, email or domain is empty or invalid, or the type or role isn't one of the allowed values
+- the email and type already belong to a different organisation in Config, or an earlier row in the file gives them to a different organisation (an email and type can belong to only one organisation)
+- a Domains row's organisation is neither in Config nor created by a new Emails row in the file
+
+### Things to know
+
+- **Organisations are matched by name,** ignoring case and extra spaces, the same rule that keeps names unique in the database. So "NAMECHEAP" in the file adds to the existing "Namecheap".
+- **Rows are read from top to bottom, and the first one wins.** If two rows give the same email and type to different organisations, the first one is used and the later one is an error.
+- **Error and skipped rows don't count as earlier rows.** Unticking the first of two repeated rows makes the second one new. Unticking the only Emails row that creates an organisation turns that organisation's Domains rows into errors.
+- **A site can have more than one organisation in the same role,** for example two hosts. When a row adds a second one, the preview says so ("…already has a host (X); this one is added alongside").
+- **"(new)" only means the organisation isn't in Config yet.** It's created only by a ticked Emails row that's new. The dialog says this next to the Import button.
+- **The preview can't be edited.** To fix a row, the admin fixes the sheet and picks the file again.
+
+---
+
+## 10. API overview
 
 Everything is under `/api/v1`. Any logged-in user can read everything and do the casework. Changing Config and connecting Google need an admin.
 
@@ -582,6 +647,7 @@ Everything is under `/api/v1`. Any logged-in user can read everything and do the
 |---|---|---|
 | Organisations | `GET/POST /dmca/recipients`, `GET/PATCH/DELETE /dmca/recipients/{id}`, `POST/DELETE …/{id}/emails`, `POST/DELETE …/{id}/domains` | reads: any user; changes: admin |
 | Site lookup | `GET /dmca/domains/resolve?domains=a.com,b.com` | any user |
+| Import | `POST /dmca/import/preview`, `POST /dmca/import` (the file, plus `skip_emails` / `skip_domains` row numbers as form fields) | admin |
 | Legal grounds | `GET/POST /dmca/legal-grounds`, `PATCH/DELETE /dmca/legal-grounds/{id}` | reads: any user; changes: admin |
 | Profiles | `GET/POST /dmca/profiles` (`?q=` to search), `GET/PATCH /dmca/profiles/{id}`, `POST /dmca/profiles/{id}/cases` | any user |
 | Documents | `GET/POST /dmca/profiles/{id}/attachments`, `GET /dmca/attachments/{id}/file` | any user |
@@ -596,18 +662,20 @@ Everything is under `/api/v1`. Any logged-in user can read everything and do the
 - 404: not found
 - 409: a duplicate, or the item is in the wrong state for this action (e.g. editing an email that's already sent)
 - 400: bad input
+- 413: the uploaded file is too big
+- 422: the request can't be read, e.g. a missing field, or an import file that isn't a contacts sheet
 - 502: a call to Google failed
 - 503: the send queue isn't available
 
 ---
 
-## 10. Setup
+## 11. Setup
 
 **Python 3.12 or newer** is required (`requires-python = ">=3.12"`), because oban-py needs it. Locally, `uv sync` takes care of this.
 
-**Dependencies added for DMCA:** `google-api-python-client`, `google-auth`, `google-auth-oauthlib`, `cryptography` and `oban`.
+**Dependencies added for DMCA:** `google-api-python-client`, `google-auth`, `google-auth-oauthlib`, `cryptography`, `oban` and `openpyxl` (reads the import spreadsheets).
 
-**Migrations:** run `alembic upgrade head` to apply `005` to `012`.
+**Migrations:** run `alembic upgrade head` to apply `005` to `013`. Migration `013` fails if two organisations already share a name (ignoring case and extra spaces), or if two emails or domains only differ by spaces at the ends. Rename or remove those first.
 
 **Environment variables:**
 
@@ -635,10 +703,10 @@ Also, `SECRET_KEY` should be **at least 32 bytes** long in production.
 
 ---
 
-## 11. Testing
+## 12. Testing
 
 **Backend:** run `cd backend && uv run pytest`. The tests use an in-memory SQLite database, with the queue turned off and Google faked, so nothing ever reaches Google.
-- The DMCA tests (11 files) cover:
+- The DMCA tests (12 files) cover:
   - Config CRUD, and that only admins can change it
   - profiles, cases and link parsing
   - creating and editing drafts
@@ -647,6 +715,7 @@ Also, `SECRET_KEY` should be **at least 32 bytes** long in production.
   - escalation
   - the Google connection flow
   - attachments
+  - the spreadsheet import, including unticked rows and re-importing the same file
 - SQLite doesn't enforce foreign keys, so the important checks are also done in the code itself, not only by the database.
 
 **Frontend:** there are no automated tests. Every screen was tested by hand, end to end, against the local backend, including real sends through Gmail (redirected to the developer's own inbox).
@@ -660,7 +729,7 @@ Also, `SECRET_KEY` should be **at least 32 bytes** long in production.
 
 ---
 
-## 12. Known limits and parked items
+## 13. Known limits and parked items
 
 **Limits:**
 - **The To address is always one of the organisation's addresses.** On a draft, the frontend only lets the user pick from the addresses saved for that organisation in Config. Typing a free address isn't offered, on purpose:

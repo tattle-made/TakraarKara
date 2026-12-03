@@ -223,3 +223,45 @@ export type GoogleStatus = {
   connected_at: string | null
   last_error: string | null
 }
+
+// --- Config import (POST /import/preview and /import) ---
+
+// new: gets added; exists: already in Config or repeated in the file;
+// error: can't be added (see message); skipped: unticked on the preview
+export type ImportRowStatus = "new" | "exists" | "error" | "skipped"
+
+type CheckedRow = {
+  // the row's number in the sheet (the header is row 1)
+  row: number
+  status: ImportRowStatus
+  message: string | null
+  organization: string
+  // already in Config, else the import creates it
+  organization_exists: boolean
+}
+
+export type CheckedEmailRow = CheckedRow & {
+  email: string
+  type: string
+}
+
+export type CheckedDomainRow = CheckedRow & {
+  domain: string
+  role: string
+  domain_exists: boolean
+}
+
+export type ImportCheck = {
+  emails: CheckedEmailRow[]
+  domains: CheckedDomainRow[]
+}
+
+export type ImportResult = {
+  organizations_created: number
+  emails_added: number
+  domains_created: number
+  links_added: number
+}
+
+// the sheet row numbers unticked on the preview, per tab
+export type ImportSkips = { emails: number[]; domains: number[] }
