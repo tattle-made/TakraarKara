@@ -222,6 +222,8 @@ export type GoogleStatus = {
   account_email: string | null
   connected_at: string | null
   last_error: string | null
+  // set while testing: every email goes here instead of the real recipient
+  test_email_redirect_to: string | null
 }
 
 // --- Config import (POST /import/preview and /import) ---

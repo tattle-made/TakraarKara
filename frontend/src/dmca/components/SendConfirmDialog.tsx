@@ -1,8 +1,10 @@
 import * as Dialog from "@radix-ui/react-dialog"
-import { AlertTriangle } from "lucide-react"
+import { useQuery } from "@tanstack/react-query"
+import { AlertTriangle, FlaskConical } from "lucide-react"
 import { toast } from "sonner"
 import type { TakedownEmail } from "@/dmca/types"
 import { btnPrimary, btnSecondary } from "@/dmca/ui"
+import { googleStatusQueryOptions } from "@/queries/dmca/config.query"
 import { useSendEmails } from "@/queries/dmca/emails.query"
 
 type Props = {
@@ -21,6 +23,9 @@ export function SendConfirmDialog({
   onSent,
 }: Props) {
   const send = useSendEmails()
+  // set while testing: the emails go here instead of the real recipients
+  const testRedirect = useQuery(googleStatusQueryOptions()).data
+    ?.test_email_redirect_to
   const noAddress = emails.filter((e) => !e.to_address).length
   const noAttachments = emails.filter((e) => e.attachments.length === 0).length
 
@@ -51,6 +56,16 @@ export function SendConfirmDialog({
             emails can't be edited.
           </Dialog.Description>
 
+          {testRedirect && (
+            <p className="mt-4 flex items-start gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              <FlaskConical className="mt-0.5 size-4 shrink-0" />
+              <span>
+                Test mode: these emails go to{" "}
+                <span className="font-medium">{testRedirect}</span>, not the
+                real recipients.
+              </span>
+            </p>
+          )}
           {noAddress > 0 && (
             <p className="mt-4 flex items-start gap-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />

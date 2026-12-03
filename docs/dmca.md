@@ -547,6 +547,8 @@ While developing or testing, the app must never email a real organisation. There
 
 The database always keeps the real `to_address`.
 
+While the variable is set, the UI says so, so nobody thinks they're emailing real organisations. The backend returns the address in `GET /google/status` (`test_email_redirect_to`). The frontend shows an amber "Test mode" bar with it on every DMCA page, and repeats it in the send confirmation. Once the variable is removed, both disappear.
+
 ### Other notes
 
 - The queue runs inside each API process. If the API runs with `--workers 2`, there are 2 queues, so up to 2 emails can be sent at the same time.
