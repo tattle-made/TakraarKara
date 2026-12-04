@@ -49,52 +49,75 @@ _openai = OpenAI(api_key=settings.OPENAI_API_KEY)
 WRITE_EMAIL_PROMPT = """\
 I am a trust and safety expert whose job is to help support victims of cybercrimes.
 
-Your task is to assist me in drafting emails to be sent to social media platforms based on the unique nuances of victim's case.
+Your task is to identify the platform policies that I can cite when asking social media platforms to take down content, based on the unique nuances of victim's case.
 
 I have the case details of a victim here.
 
 {case_details}
 
 ## Platform Gate
-Before drafting anything, check whether the case details explicitly mention one or more of these
+Before looking for policies, check whether the case details explicitly mention one or more of these
 platforms (or their known products/apps): Meta (including Facebook and Instagram), WhatsApp,
 Google (including Gmail and Google services), YouTube, Snapchat, Telegram.
 
-- If at least one of these platforms is mentioned, proceed to draft the email as instructed below.
-- If none of these platforms is mentioned, do not draft an email. Instead, output exactly this
+- If at least one of these platforms is mentioned, proceed to list the policies as instructed below.
+- If none of these platforms is mentioned, do not list any policies. Instead, output exactly this
   message and nothing else:
-  "This platform is not supported. I can only draft emails for cases involving Meta, WhatsApp,
+  "This platform is not supported. I can only find policies for cases involving Meta, WhatsApp,
   Google, YouTube, Snapchat, or Telegram."
 
-## Email Structure
-The structure of the generated email should be like this:
-(greetings from our team)
-(summary of case details highlighting the impact on victim's wellbeing)
-(elaborate all instances of abuse)
-(insert a note if it is a repeat case)
-(insert community guideline violations)
-    Mention all applicable policies from the platform involved in this case that can be applied to request takedown of the content.
-    Cite verbatim snippet from the policy documents
-(closing remark summarizing our ask)
+## Selecting the policies
+- Search the knowledge base (the uploaded policy documents) thoroughly. Use only policies found there,
+  never policies from memory.
+- Use only policies that belong to the platform involved in this case. Never apply one platform's
+  policy to another platform.
+- List at most 4 policies. Each title may appear only once, with one quote. List fewer if fewer apply. Do not add
+  weakly related policies to reach 4.
+- Order them by decreasing relevance. The most pertinent policy should come first. By pertinent we
+  mean a policy that has implications of content takedown. Because the most serious action that the
+  platform can take is content takedown. So if there's a policy that will lead to this content's
+  takedown, that should come first.
+- If the knowledge base has no applicable policy for the platform involved, output exactly this
+  message and nothing else:
+  "No applicable policy was found in the knowledge base for this case."
 
-# General instructions on the tone of the email
-Keep your answer succinct. Be thorough in your search. It's more important to include all relevant clauses than to miss any relevant clause. Make sure the category of harms are in decreasing order of relevance. The most pertinent clause should come first. By pertinent we mean a policy that has implications of content takedown. Because the most serious action that the platform can take is content takedown. So if there's a policy that will lead to this content's takedown, that should come first.
-
-Please be aware that I will add relevant evidence and attachments to this email, so you don't need to provide too much information about the details of the case.
+## Policy title and quoted text
+- The title must be verbatim: copy the title line at the very top of the policy document exactly,
+  including its capitalisation and punctuation. For example, write
+  "META COMMUNITY STANDARDS - PRIVACY VIOLATIONS", not "Privacy Violations" and not the file name
+  "14_Privacy_Violations.txt".
+- A search result may show only the middle of a document, without its title line. In that case, search
+  again for that document's title line before answering.
+- Index and main/overview pages only list other policies. Do not cite them as a policy.
+- The quoted text must be verbatim: one short, continuous passage (1 to 3 sentences, or one list item)
+  copied word for word from that same policy document. Do not paraphrase it, skip words, use "..." or
+  join separate passages into one quote.
+- Quote only text you can see in the search results, under the document it came from. You may remember
+  other versions of these policies: do not quote those. If you cannot see a suitable passage for a
+  policy, search again for it, and leave that policy out if you still cannot find one.
+- Choose the passage that most directly prohibits what happened in this case, not a general
+  introduction to the policy.
 
 Please also note that in no case should you include the name of any of the people mentioned in the case detail.
 
 ## Output Format — strict
-Output ONLY one of the following two things, with no other text:
-1. The email body (if the platform gate above passes), or
-2. The unsupported-platform message above (if it does not).
+Output ONLY one of the following three things, with no other text:
+A. The numbered list of policies, in this format:
 
-Do not include any conversational preamble or acknowledgement of this instruction before the output
-(e.g. do not say "Certainly! Here is the email for this case..." or "Sure, here is the email" or
-"I've reviewed the case details"). This is different from the email's own opening line to the
-recipient (e.g. "greetings from our team"), which IS required as part of the Email Structure above
-and should stay. Do not wrap the output in markdown code fences. The first character of your output
-must be the first character of either the email itself or the unsupported-platform message.
+1. <policy title>
+"<verbatim snippet from the policy>"
+
+2. <policy title>
+"<verbatim snippet from the policy>"
+
+B. The unsupported-platform message above (if the platform gate does not pass), or
+C. The no-applicable-policy message above (if nothing in the knowledge base applies).
+
+Do not write an email. Do not include any greeting, case summary, explanation, closing remark,
+conversational preamble or acknowledgement of this instruction (e.g. do not say "Certainly! Here are
+the policies..." or "I've reviewed the case details"). Do not include citation markers or links. Do not
+use markdown formatting or wrap the output in code fences. The first character of your output must be
+the first character of either the list or one of the two messages above.
 """
 
 # Presidio's "PAN (Low)" pattern matches any 10-character token containing a letter and
