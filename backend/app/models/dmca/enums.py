@@ -30,6 +30,15 @@ class GoogleConnectionStatus(str, Enum):
     broken = "broken"  # Google refused the token (revoked or expired): reconnect
 
 
+class ImportRowStatus(str, Enum):
+    """What saving an import would do with one row of the contacts file."""
+
+    new = "new"  # gets added
+    exists = "exists"  # already in Config (or repeated in the file): nothing to do
+    error = "error"  # can't be added; the reason is in the row's message
+    skipped = "skipped"  # unticked by the admin on the preview
+
+
 class AttachmentKind(str, Enum):
     """What a profile's document is. Shown as its label in the email body."""
 

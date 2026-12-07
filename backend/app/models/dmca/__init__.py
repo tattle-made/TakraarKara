@@ -20,12 +20,22 @@ from app.models.dmca.case import (  # noqa: F401
     ProfileDetail,
     UserSummary,
 )
+from app.models.dmca.contact_import import (  # noqa: F401
+    CheckedDomainRow,
+    CheckedEmailRow,
+    DomainRow,
+    EmailRow,
+    ImportCheck,
+    ImportResult,
+    ImportRows,
+)
 from app.models.dmca.enums import (  # noqa: F401
     AttachmentKind,
     DomainRelation,
     EmailStatus,
     EmailType,
     GoogleConnectionStatus,
+    ImportRowStatus,
 )
 from app.models.dmca.google_connection import (  # noqa: F401
     GoogleConnection,

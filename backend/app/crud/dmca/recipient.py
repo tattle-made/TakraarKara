@@ -9,9 +9,10 @@ These only talk to the DB. HTTP concerns stay in the routes:
 import uuid
 from datetime import datetime, timezone
 
-from sqlmodel import Session, col, select
+from sqlmodel import Session, col, func, select
 
 from app.models.dmca.recipient import (
+    normalise_org_name,
     Domain,
     DomainLinkCreate,
     DomainRecipient,
@@ -45,6 +46,15 @@ def list_recipients(
 
 def get_recipient(*, session: Session, recipient_id: uuid.UUID) -> Recipient | None:
     return session.get(Recipient, recipient_id)
+
+
+def get_recipient_by_name(*, session: Session, name: str) -> Recipient | None:
+    """The organization with this name, ignoring case and extra spaces."""
+    # saved names are already cleaned (see RecipientCreate), so lowercasing both
+    # sides is enough here
+    return session.exec(
+        select(Recipient).where(func.lower(Recipient.name) == normalise_org_name(name))
+    ).first()
 
 
 def update_recipient(
