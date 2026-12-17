@@ -14,7 +14,7 @@ from app.models.dmca.enums import EmailType
 # the extra paragraph for minor cases (legal wording: keep it as is)
 MINOR_PARAGRAPH = (
     "It also goes against the guidelines of the Indian POCSO Act, 2012 and the "
-    "Information Technology (IT) Act, 2000, and Bhartiya Nyay Samhita 2023 for "
+    "Information Technology (IT) Act, 2000, and Bharatiya Nyaya Sanhita 2023 for "
     "publishing, transmitting or viewing child sexual abuse and exploitation "
     "material online and is a punishable offence. The child's age proof has been "
     "verified as well and attached herewith."
@@ -114,7 +114,7 @@ def render_body(
         "are the owner of the copyrighted material identified above.",
         grounds_block,
         "Furthermore, the unauthorized dissemination of non-consensual intimate "
-        "material flagrantly violates Indian laws, including the Bharatiya Nayaya "
+        "material flagrantly violates Indian laws, including the Bharatiya Nyaya "
         "Sanhita 2023 and the Information Technology (IT) Act, 2000. These laws "
         "categorically prohibit and criminalize the publishing and transmission "
         "of such material, making this a punishable offense. A cybercrime report "

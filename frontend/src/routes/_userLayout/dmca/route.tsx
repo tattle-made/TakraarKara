@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router"
 import { Inbox, Settings, Users } from "lucide-react"
 import { GoogleBanner } from "@/dmca/components/GoogleBanner"
+import { TestModeBanner } from "@/dmca/components/TestModeBanner"
 import { emailsQueryOptions } from "@/queries/dmca/emails.query"
 import { currentUserQueryOptions } from "@/queries/user.query"
 
@@ -46,6 +47,7 @@ function DmcaLayout() {
         )}
       </div>
       <GoogleBanner isAdmin={user?.role === "admin"} />
+      <TestModeBanner />
       <Outlet />
     </div>
   )

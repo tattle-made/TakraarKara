@@ -22,7 +22,27 @@ from sqlmodel import Column, Field, Relationship, SQLModel, UniqueConstraint
 from app.models.dmca.enums import DomainRelation, EmailType
 
 
+def clean_org_name(name: str) -> str:
+    """How an organization's name is saved: trimmed, repeated spaces collapsed,
+    casing kept. "  Name   Cheap " -> "Name Cheap"."""
+    return " ".join(name.split())
+
+
+def normalise_org_name(name: str) -> str:
+    """What makes two names the same organization: the cleaned name, lowercased.
+    "NAME  cheap" and "Name Cheap" -> "name cheap"."""
+    return clean_org_name(name).lower()
+
+
+def _validate_org_name(name: str) -> str:
+    name = clean_org_name(name)
+    if not name:
+        raise ValueError("Name can't be empty")
+    return name
+
+
 class RecipientBase(SQLModel):
+    # unique, ignoring case and extra spaces (see the index on Recipient)
     name: str = Field(max_length=255)
     # free text for admins, e.g. "replies slowly, cc legal@"
     notes: str | None = None
@@ -30,6 +50,16 @@ class RecipientBase(SQLModel):
 
 class Recipient(RecipientBase, table=True):
     __tablename__ = "dmca_recipient"
+    # One row per organization: the DB itself rejects a second "namecheap", even
+    # from a direct INSERT. Same rule as normalise_org_name. Postgres only, since
+    # SQLite (used by the tests) has no regexp_replace; the routes check it too.
+    __table_args__ = (
+        sa.Index(
+            "uq_dmca_recipient_lower_name",
+            sa.text(r"lower(regexp_replace(trim(name), '\s+', ' ', 'g'))"),
+            unique=True,
+        ).ddl_if(dialect="postgresql"),
+    )
 
     # default_factory runs when the object is created in Python, so the id exists
     # before the row is committed
@@ -49,8 +79,12 @@ class Recipient(RecipientBase, table=True):
     # related rows (loaded on first access). back_populates links the two sides,
     # so email.recipient points back here.
     # emails and domain links belong to the recipient, so they go when it's deleted
+    # oldest first: with two addresses of one type, drafts use the oldest
+    # (pick_address takes the first in this list)
     emails: list["RecipientEmail"] = Relationship(
-        back_populates="recipient", cascade_delete=True
+        back_populates="recipient",
+        cascade_delete=True,
+        sa_relationship_kwargs={"order_by": "RecipientEmail.created_at"},
     )
     domain_links: list["DomainRecipient"] = Relationship(
         back_populates="recipient", cascade_delete=True
@@ -73,11 +107,12 @@ class RecipientEmail(RecipientEmailBase, table=True):
     __tablename__ = "dmca_recipient_email"
     # one address can serve several types (e.g. the same inbox for DMCA and abuse),
     # but an address + type belongs to only one recipient. The unique index is on
-    # lower(address), so the DB also catches case variants inserted directly.
+    # lower(trim(address)), so the DB also catches case and space variants
+    # inserted directly.
     __table_args__ = (
         sa.Index(
             "uq_dmca_recipient_email_lower_address_type",
-            sa.text("lower(address)"),
+            sa.text("lower(trim(address))"),
             "email_type",
             unique=True,
         ),
@@ -116,7 +151,9 @@ class Domain(DomainBase, table=True):
 
     # one row per site, shared by every recipient linked to it
     __table_args__ = (
-        sa.Index("uq_dmca_domain_lower_domain", sa.text("lower(domain)"), unique=True),
+        sa.Index(
+            "uq_dmca_domain_lower_domain", sa.text("lower(trim(domain))"), unique=True
+        ),
     )
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
@@ -177,13 +214,23 @@ class DomainRecipient(SQLModel, table=True):
 
 # body of POST /recipients
 class RecipientCreate(RecipientBase):
-    pass
+    # cleaned on the way in only (here and in RecipientUpdate), so reading an
+    # older row never fails on its name
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, v: str) -> str:
+        return _validate_org_name(v)
 
 
 class RecipientUpdate(SQLModel):
     # every field optional, so a PATCH can change just one of them
     name: str | None = Field(default=None, max_length=255)
     notes: str | None = None
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, v: str | None) -> str | None:
+        return None if v is None else _validate_org_name(v)
 
 
 # body of POST /recipients/{id}/emails (recipient_id comes from the URL)

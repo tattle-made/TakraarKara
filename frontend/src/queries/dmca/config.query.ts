@@ -1,6 +1,7 @@
 // Config: recipients (with their addresses and sites), legal grounds, and the
 // Google connection. Reads are open to everyone; changes are admin only.
 import {
+  keepPreviousData,
   queryOptions,
   useMutation,
   useQueryClient,
@@ -11,6 +12,9 @@ import type {
   DomainResolved,
   EmailType,
   GoogleStatus,
+  ImportCheck,
+  ImportResult,
+  ImportSkips,
   LegalGround,
   LegalGroundInput,
   Page,
@@ -127,6 +131,63 @@ export const useDeleteRecipientDomain = () =>
     ({ recipientId, linkId }: { recipientId: string; linkId: string }) =>
       apiClient.delete(`${API}/recipients/${recipientId}/domains/${linkId}`),
   )
+
+// --- import from a spreadsheet ---
+
+/** The file plus the unticked row numbers, as the import routes expect them. */
+const importForm = (file: File, skips: ImportSkips) => {
+  const form = new FormData()
+  form.append("file", file)
+  // repeated fields: skip_emails=3, skip_emails=12, ...
+  for (const row of skips.emails) form.append("skip_emails", String(row))
+  for (const row of skips.domains) form.append("skip_domains", String(row))
+  return form
+}
+
+/** What importing the file would do with each row. fileKey tells files apart
+ * in the cache (a File can't be part of a query key). */
+export const importPreviewQueryOptions = (
+  file: File | null,
+  fileKey: number,
+  skips: ImportSkips,
+) =>
+  queryOptions({
+    queryKey: ["dmca", "import-preview", fileKey, skips],
+    queryFn: async () => {
+      const response = await apiClient.post<ImportCheck>(
+        `${API}/import/preview`,
+        // enabled below makes sure the file is there
+        importForm(file as File, skips),
+      )
+      return response.data
+    },
+    enabled: file !== null,
+    // keep showing the last preview while a tick change is re-checked
+    placeholderData: keepPreviousData,
+    // a bad file isn't fixed by asking again
+    retry: false,
+    // only for this dialog; don't keep old files' previews around
+    gcTime: 0,
+  })
+
+/** Import the file's new rows, leaving out the unticked ones. */
+export const useRunImport = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ file, skips }: { file: File; skips: ImportSkips }) => {
+      const response = await apiClient.post<ImportResult>(
+        `${API}/import`,
+        importForm(file, skips),
+      )
+      return response.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: RECIPIENTS })
+      queryClient.invalidateQueries({ queryKey: RESOLVE })
+    },
+    onError: toastError,
+  })
+}
 
 // --- legal grounds ---
 

@@ -84,14 +84,18 @@ def callback(
 @router.get("/status", response_model=GoogleStatus)
 def status(session: SessionDep, _: CurrentUserDep) -> GoogleStatus:
     connection = get_connection(session=session)
+    # shown as a "test mode" banner, so nobody thinks they're emailing real
+    # recipients while testing
+    redirect = settings.TEST_EMAIL_REDIRECT_TO
     if connection is None:
-        return GoogleStatus(connected=False)
+        return GoogleStatus(connected=False, test_email_redirect_to=redirect)
     return GoogleStatus(
         connected=connection.status == GoogleConnectionStatus.connected,
         status=connection.status,
         account_email=connection.account_email,
         connected_at=connection.connected_at,
         last_error=connection.last_error,
+        test_email_redirect_to=redirect,
     )
 
 

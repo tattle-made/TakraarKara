@@ -1,7 +1,8 @@
 import * as Dialog from "@radix-ui/react-dialog"
 import { useQuery } from "@tanstack/react-query"
-import { Info, Plus, X } from "lucide-react"
+import { Info, Plus, Upload, X } from "lucide-react"
 import { type FormEvent, type ReactNode, useState } from "react"
+import { ImportContactsDialog } from "@/dmca/components/ImportContactsDialog"
 import { EMAIL_TYPE_LABELS, RELATION_LABELS } from "@/dmca/labels"
 import type { DomainRelation, EmailType, Recipient } from "@/dmca/types"
 import {
@@ -71,17 +72,30 @@ export function RecipientsConfig() {
             emailed about.
           </p>
         </div>
-        <RecipientFormDialog
-          trigger={
-            <button
-              type="button"
-              className={`${btnPrimary} inline-flex items-center gap-2`}
-            >
-              <Plus className="size-4" />
-              New organisation
-            </button>
-          }
-        />
+        <div className="flex gap-2">
+          <ImportContactsDialog
+            trigger={
+              <button
+                type="button"
+                className={`${btnSecondary} inline-flex items-center gap-2`}
+              >
+                <Upload className="size-4" />
+                Import
+              </button>
+            }
+          />
+          <RecipientFormDialog
+            trigger={
+              <button
+                type="button"
+                className={`${btnPrimary} inline-flex items-center gap-2`}
+              >
+                <Plus className="size-4" />
+                New organisation
+              </button>
+            }
+          />
+        </div>
       </div>
 
       <HowItWorks />

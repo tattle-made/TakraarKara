@@ -20,6 +20,7 @@ from app.crud.dmca.recipient import (
     get_domain_recipient,
     get_email,
     get_recipient,
+    get_recipient_by_name,
     list_recipients,
     resolve_domains,
     update_recipient,
@@ -48,6 +49,19 @@ def get_recipient_or_404(session: SessionDep, recipient_id: uuid.UUID) -> Recipi
     return recipient
 
 
+NAME_TAKEN = "An organization with this name already exists"
+
+
+def check_name_free(
+    session: SessionDep, name: str, own_id: uuid.UUID | None = None
+) -> None:
+    """Stop with a 409 if another organization has this name (ignoring case and
+    extra spaces). own_id lets a rename change just the casing of its own name."""
+    existing = get_recipient_by_name(session=session, name=name)
+    if existing is not None and existing.id != own_id:
+        raise HTTPException(status_code=409, detail=NAME_TAKEN)
+
+
 # --- recipients ---
 
 
@@ -65,8 +79,15 @@ def get_recipients(
 def create_new_recipient(
     session: SessionDep, _: AdminDep, recipient_in: RecipientCreate
 ) -> RecipientPublic:
-    """Admin: create a recipient (name + notes). Emails and domains are added after."""
-    new_recipient = create_recipient(session=session, recipient_in=recipient_in)
+    """Admin: create a recipient (name + notes). Emails and domains are added after.
+    409 if the name is taken."""
+    check_name_free(session, recipient_in.name)
+    try:
+        new_recipient = create_recipient(session=session, recipient_in=recipient_in)
+    except IntegrityError:
+        # the DB's unique index caught it (e.g. two requests at the same time)
+        session.rollback()
+        raise HTTPException(status_code=409, detail=NAME_TAKEN)
     # table row -> response schema (also fills emails and domain_links)
     return RecipientPublic.model_validate(new_recipient)
 
@@ -89,11 +110,18 @@ def update_one_recipient(
     recipient_id: uuid.UUID,
     recipient_in: RecipientUpdate,
 ) -> RecipientPublic:
-    """Admin: change the name and/or notes. Fields left out of the body stay as is."""
+    """Admin: change the name and/or notes. Fields left out of the body stay as is.
+    409 if the new name is taken by another organization."""
     recipient = get_recipient_or_404(session, recipient_id)
-    updated = update_recipient(
-        session=session, db_recipient=recipient, recipient_in=recipient_in
-    )
+    if recipient_in.name is not None:
+        check_name_free(session, recipient_in.name, own_id=recipient.id)
+    try:
+        updated = update_recipient(
+            session=session, db_recipient=recipient, recipient_in=recipient_in
+        )
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(status_code=409, detail=NAME_TAKEN)
     return RecipientPublic.model_validate(updated)
 
 
