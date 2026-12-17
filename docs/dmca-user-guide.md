@@ -436,8 +436,6 @@ The subject lists the sites in the email: up to three, then "+N more" for the re
 
 ### A sample email (adult case)
 
-The email text is the template provided by the Rati team, used word for word.
-
 This is the email the tool writes for Jane Doe to PhotoShare (website owner), with two links and one legal ground ticked. The parts that change from email to email are in **bold**: the victim's name, the sites, the links, the organisation's name and the legal grounds. The legal ground shown here is only an example; the real ones are set up by admins.
 
 > Hi,
@@ -459,7 +457,7 @@ This is the email the tool writes for Jane Doe to PhotoShare (website owner), wi
 > This incident unequivocally breaches **PhotoShare**'s copyright infringement policy, along with the following:<br>
 > **- IT Rules 2021, Rule 3(2)(b): (the clause text written in Config)**
 >
-> Furthermore, the unauthorized dissemination of non-consensual intimate material flagrantly violates Indian laws, including the Bharatiya Nayaya Sanhita 2023 and the Information Technology (IT) Act, 2000. These laws categorically prohibit and criminalize the publishing and transmission of such material, making this a punishable offense. A cybercrime report has been filed.
+> Furthermore, the unauthorized dissemination of non-consensual intimate material flagrantly violates Indian laws, including the Bharatiya Nyaya Sanhita 2023 and the Information Technology (IT) Act, 2000. These laws categorically prohibit and criminalize the publishing and transmission of such material, making this a punishable offense. A cybercrime report has been filed.
 >
 > We implore you to take swift and decisive action to remove this content from your platform immediately. Failure to act promptly not only exacerbates the victim's trauma but also undermines your commitment to uphold the principles of the DMCA and relevant intellectual property laws.
 >
@@ -480,7 +478,7 @@ A few details:
 
 On a minor case, the same email has the subject `CSAM/DMCA Takedown Request – photo-share.example`, and this extra paragraph is added just before "We implore you…":
 
-> It also goes against the guidelines of the Indian POCSO Act, 2012 and the Information Technology (IT) Act, 2000, and Bhartiya Nyay Samhita 2023 for publishing, transmitting or viewing child sexual abuse and exploitation material online and is a punishable offence. The child's age proof has been verified as well and attached herewith.
+> It also goes against the guidelines of the Indian POCSO Act, 2012 and the Information Technology (IT) Act, 2000, and Bharatiya Nyaya Sanhita 2023 for publishing, transmitting or viewing child sexual abuse and exploitation material online and is a punishable offence. The child's age proof has been verified as well and attached herewith.
 
 Because this paragraph says the age proof is attached, make sure you tick the **Age proof** document on every email in a minor case.
 
