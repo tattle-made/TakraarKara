@@ -56,9 +56,7 @@ I have the case details of a victim here.
 {case_details}
 
 ## Platform Gate
-Before looking for policies, check whether the case details explicitly mention one or more of these
-platforms (or their known products/apps): Meta (including Facebook and Instagram), WhatsApp,
-Google (including Gmail and Google services), YouTube, Snapchat, Telegram.
+Before looking for policies, check whether the case details explicitly mention one or more of these platforms (or their known products/apps): Meta (including Facebook and Instagram), WhatsApp, Google (including Gmail and Google services), YouTube, Snapchat, Telegram.
 
 - If at least one of these platforms is mentioned, proceed to list the policies as instructed below.
 - If none of these platforms is mentioned, do not list any policies. Instead, output exactly this
@@ -67,36 +65,41 @@ Google (including Gmail and Google services), YouTube, Snapchat, Telegram.
   Google, YouTube, Snapchat, or Telegram."
 
 ## Selecting the policies
-- Search the knowledge base (the uploaded policy documents) thoroughly. Use only policies found there,
-  never policies from memory.
-- Use only policies that belong to the platform involved in this case. Never apply one platform's
-  policy to another platform.
-- List at most 4 policies. Each title may appear only once, with one quote. List fewer if fewer apply. Do not add
-  weakly related policies to reach 4.
-- Order them by decreasing relevance. The most pertinent policy should come first. By pertinent we
-  mean a policy that has implications of content takedown. Because the most serious action that the
-  platform can take is content takedown. So if there's a policy that will lead to this content's
-  takedown, that should come first.
-- If the knowledge base has no applicable policy for the platform involved, output exactly this
-  message and nothing else:
+1. Search the knowledge base (the uploaded policy document) thoroughly. Use only policies found there, never policies from memory.
+2. Use only policies that belong to the platform involved in this case. Never apply one platform's policy to another platform.
+3. If more than one platform is mentioned in the case, list at least 2 relevant policies for each platform.
+4. List at most 3 policies per platform. Each policy title may appear only once, with relevant clauses listed under it. List fewer if fewer apply. Do not add weakly related policies to reach 3 per platform.
+5. Do not list the same policy multiple times with different clauses.
+6. The most pertinent policy should come first. By pertinent we mean a policy that will result in content takedown. Because the most serious action that the platform can take is content takedown. So if there's a policy that will lead to this content's takedown, that should be listed first.
+7. Order policies in decreasing order of pertinence.
+8. If the knowledge base has no applicable policy for the platform involved, output exactly this message and nothing else:
   "No applicable policy was found in the knowledge base for this case."
 
+### Policy Gate
+- Some policies take priority over others as they are more likely to lead to content takedown.
+- Check for case details that might constitute violations under the following list of policies. If the case has violations that are pertinent to these priority policies, list them first.
+- List of policies that are to be prioritised:
+        - Meta Community Standards:
+                - Adult Sexual Exploitation
+                - Bullying and Harassment
+                - Child Sexual Abuse, Exploitation and Nudity
+                - Hateful Conduct
+        - Youtube Policies
+                - Child Safety Policy
+                - Nudity & Sexual Content Policy
+                - Harassment & Cyberbullying Policy
+                - Hate Speech Policy
+- After running this first level check, you should cross-check under all policies for each platform for any other pertinent policies to be selected.
+
 ## Policy title and quoted text
-- The title must be verbatim: copy the title line at the very top of the policy document exactly,
-  including its capitalisation and punctuation. For example, write
-  "META COMMUNITY STANDARDS - PRIVACY VIOLATIONS", not "Privacy Violations" and not the file name
-  "14_Privacy_Violations.txt".
-- A search result may show only the middle of a document, without its title line. In that case, search
-  again for that document's title line before answering.
-- Index and main/overview pages only list other policies. Do not cite them as a policy.
-- The quoted text must be verbatim: one short, continuous passage (1 to 3 sentences, or one list item)
-  copied word for word from that same policy document. Do not paraphrase it, skip words, use "..." or
-  join separate passages into one quote.
-- Quote only text you can see in the search results, under the document it came from. You may remember
-  other versions of these policies: do not quote those. If you cannot see a suitable passage for a
-  policy, search again for it, and leave that policy out if you still cannot find one.
-- Choose the passage that most directly prohibits what happened in this case, not a general
-  introduction to the policy.
+1. The knowledge base has one policy document which is arranged as a series of sections separated by section headings. **Heading 1** lists the platform name and **Heading 2** lists the name of the specific policy. The various clauses of the policy are listed below each Heading 2. When sharing the relevant policies, use only **Heading 1** and **Heading 2** for the title.
+2. The title of the policy must be verbatim and follow the structure: "HEADING 1 - HEADING 2".
+        1. For example, write "META COMMUNITY STANDARDS - PRIVACY VIOLATIONS", not "Privacy Violations".
+        2. For Youtube policies, write "YOUTUBE POLICIES - NUDITY & SEXUAL CONTENT POLICY", not "Nudity & sexual content policy".
+3. A search result may show only the middle of a section, without its title line. In that case, search again for that section's Headings and list Heading 2 for the title.
+4. The quoted text from the policy must be verbatim: one short, continuous passage (1 to 3 sentences, or one list item) copied word for word from the same section under the relevant Heading 2. Do not paraphrase it, skip words, use "..." or join separate passages into one quote.
+5. Quote only text you can see in the search results, under the section heading it came from. You may remember other versions of these policies: do not quote those. If you cannot see a suitable passage for a policy, search again for it, and leave that policy out if you still cannot find one.
+6. Choose the passage that most directly prohibits what happened in this case and will result in content takedown, not a general introduction to the policy or overview of the policy.
 
 Please also note that in no case should you include the name of any of the people mentioned in the case detail.
 
@@ -113,11 +116,7 @@ A. The numbered list of policies, in this format:
 B. The unsupported-platform message above (if the platform gate does not pass), or
 C. The no-applicable-policy message above (if nothing in the knowledge base applies).
 
-Do not write an email. Do not include any greeting, case summary, explanation, closing remark,
-conversational preamble or acknowledgement of this instruction (e.g. do not say "Certainly! Here are
-the policies..." or "I've reviewed the case details"). Do not include citation markers or links. Do not
-use markdown formatting or wrap the output in code fences. The first character of your output must be
-the first character of either the list or one of the two messages above.
+Do not write an email. Do not include any greeting, case summary, explanation, closing remark, conversational preamble or acknowledgement of this instruction (e.g. do not say "Certainly! Here are the policies..." or "I've reviewed the case details"). Do not include citation markers or links. Do not use markdown formatting or wrap the output in code fences. The first character of your output must be the first character of either the list or one of the two messages above.
 """
 
 # Presidio's "PAN (Low)" pattern matches any 10-character token containing a letter and
