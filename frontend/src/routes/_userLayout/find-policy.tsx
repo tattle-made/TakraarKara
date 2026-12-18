@@ -5,8 +5,11 @@ import { type FormEvent, useState } from "react"
 import { TextAnnotator } from "react-text-annotate"
 import apiClient from "@/lib/apiClient"
 
-export const Route = createFileRoute("/_userLayout/emailGeneration")({
-  component: EmailGeneration,
+// "Find Policy" page: lists the takedown policies relevant to a case. The API
+// paths and some variable names still say "email" from when it generated a
+// full email.
+export const Route = createFileRoute("/_userLayout/find-policy")({
+  component: FindPolicy,
 })
 
 const TAGS = [
@@ -48,7 +51,7 @@ const tagLabels: Record<Tag, string> = {
   "low-priority": "Low priority",
 }
 
-function EmailGeneration() {
+function FindPolicy() {
   const [userQuery, setUserQuery] = useState("")
   const [generatedEmail, setGeneratedEmail] = useState("")
   const [annotations, setAnnotations] = useState<AnnotationSpan[]>([])
@@ -117,13 +120,13 @@ function EmailGeneration() {
       } 
       else if (isAxiosError(error) && error?.response?.status === 422 && error?.response?.data?.detail?.code === "pii_detected"){
         setGenerateError(
-          "Email generation failed. PII is detected in the input. Please remove the sensetive information and try again.",
+          "Personal information (PII) was found in the input. Please remove it and try again.",
         )
         setSafeEmail(error?.response?.data?.detail?.safe_text)
 
       }
        else {
-        setGenerateError("Email generation failed. Please try again.")
+        setGenerateError("Policy search failed. Please try again.")
       }
     } finally {
       setIsGenerating(false)
@@ -133,7 +136,7 @@ function EmailGeneration() {
   const handleSubmitFeedback = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!messageId) {
-      setSubmitError("No email generated yet — please generate an email first.")
+      setSubmitError("Please run a policy search before submitting feedback.")
       return
     }
     if (!hasFeedbackContent) return
@@ -218,13 +221,13 @@ function EmailGeneration() {
             className="text-sm font-medium text-slate-700"
             htmlFor="user-context"
           >
-            User information
+            Case details
           </label>
           <textarea
             className="mt-2 min-h-56 w-full resize-y rounded-md border border-slate-300 bg-white px-3 py-3 text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600"
             id="user-context"
             onChange={(event) => setUserQuery(event.target.value)}
-            placeholder="Paste the full customer context here..."
+            placeholder="Add the full case details here..."
             value={userQuery}
           />
         </div>
@@ -240,7 +243,7 @@ function EmailGeneration() {
             ) : (
               <WandSparkles className="size-4" />
             )}
-            {isGenerating ? "Generating…" : "Generate email"}
+            {isGenerating ? "Finding…" : "Find policies"}
           </button>
           {generateError && (
             <p className="text-sm text-red-600">{generateError}</p>
@@ -260,7 +263,7 @@ function EmailGeneration() {
           <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_260px]">
             <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
               <h1 className="text-base font-semibold text-slate-900">
-                Generated email
+                Relevant policies
               </h1>
               <div className="mt-4 rounded-md border border-slate-200 bg-slate-50 p-4 text-sm leading-7 text-slate-900">
                 <TextAnnotator
@@ -337,7 +340,7 @@ function EmailGeneration() {
                 setIsDirty(true)
                 setSubmitError(null)
               }}
-              placeholder="Add any extra feedback for the generated email..."
+              placeholder="Add any extra feedback for these policies..."
               value={customComment}
             />
           </div>

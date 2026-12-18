@@ -12,7 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as UserLayoutRouteImport } from './routes/_userLayout'
 import { Route as UserLayoutIndexRouteImport } from './routes/_userLayout/index'
-import { Route as UserLayoutEmailGenerationRouteImport } from './routes/_userLayout/emailGeneration'
+import { Route as UserLayoutFindPolicyRouteImport } from './routes/_userLayout/find-policy'
 import { Route as UserLayoutDmcaRouteRouteImport } from './routes/_userLayout/dmca/route'
 import { Route as UserLayoutDmcaIndexRouteImport } from './routes/_userLayout/dmca/index'
 import { Route as UserLayoutAdminIndexRouteImport } from './routes/_userLayout/admin/index'
@@ -36,12 +36,11 @@ const UserLayoutIndexRoute = UserLayoutIndexRouteImport.update({
   path: '/',
   getParentRoute: () => UserLayoutRoute,
 } as any)
-const UserLayoutEmailGenerationRoute =
-  UserLayoutEmailGenerationRouteImport.update({
-    id: '/emailGeneration',
-    path: '/emailGeneration',
-    getParentRoute: () => UserLayoutRoute,
-  } as any)
+const UserLayoutFindPolicyRoute = UserLayoutFindPolicyRouteImport.update({
+  id: '/find-policy',
+  path: '/find-policy',
+  getParentRoute: () => UserLayoutRoute,
+} as any)
 const UserLayoutDmcaRouteRoute = UserLayoutDmcaRouteRouteImport.update({
   id: '/dmca',
   path: '/dmca',
@@ -89,7 +88,7 @@ export interface FileRoutesByFullPath {
   '/': typeof UserLayoutIndexRoute
   '/login': typeof LoginRoute
   '/dmca': typeof UserLayoutDmcaRouteRouteWithChildren
-  '/emailGeneration': typeof UserLayoutEmailGenerationRoute
+  '/find-policy': typeof UserLayoutFindPolicyRoute
   '/dmca/config': typeof UserLayoutDmcaConfigRoute
   '/dmca/outbox': typeof UserLayoutDmcaOutboxRoute
   '/admin/': typeof UserLayoutAdminIndexRoute
@@ -100,7 +99,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
-  '/emailGeneration': typeof UserLayoutEmailGenerationRoute
+  '/find-policy': typeof UserLayoutFindPolicyRoute
   '/': typeof UserLayoutIndexRoute
   '/dmca/config': typeof UserLayoutDmcaConfigRoute
   '/dmca/outbox': typeof UserLayoutDmcaOutboxRoute
@@ -115,7 +114,7 @@ export interface FileRoutesById {
   '/_userLayout': typeof UserLayoutRouteWithChildren
   '/login': typeof LoginRoute
   '/_userLayout/dmca': typeof UserLayoutDmcaRouteRouteWithChildren
-  '/_userLayout/emailGeneration': typeof UserLayoutEmailGenerationRoute
+  '/_userLayout/find-policy': typeof UserLayoutFindPolicyRoute
   '/_userLayout/': typeof UserLayoutIndexRoute
   '/_userLayout/dmca/config': typeof UserLayoutDmcaConfigRoute
   '/_userLayout/dmca/outbox': typeof UserLayoutDmcaOutboxRoute
@@ -131,7 +130,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/dmca'
-    | '/emailGeneration'
+    | '/find-policy'
     | '/dmca/config'
     | '/dmca/outbox'
     | '/admin/'
@@ -142,7 +141,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
-    | '/emailGeneration'
+    | '/find-policy'
     | '/'
     | '/dmca/config'
     | '/dmca/outbox'
@@ -156,7 +155,7 @@ export interface FileRouteTypes {
     | '/_userLayout'
     | '/login'
     | '/_userLayout/dmca'
-    | '/_userLayout/emailGeneration'
+    | '/_userLayout/find-policy'
     | '/_userLayout/'
     | '/_userLayout/dmca/config'
     | '/_userLayout/dmca/outbox'
@@ -195,11 +194,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UserLayoutIndexRouteImport
       parentRoute: typeof UserLayoutRoute
     }
-    '/_userLayout/emailGeneration': {
-      id: '/_userLayout/emailGeneration'
-      path: '/emailGeneration'
-      fullPath: '/emailGeneration'
-      preLoaderRoute: typeof UserLayoutEmailGenerationRouteImport
+    '/_userLayout/find-policy': {
+      id: '/_userLayout/find-policy'
+      path: '/find-policy'
+      fullPath: '/find-policy'
+      preLoaderRoute: typeof UserLayoutFindPolicyRouteImport
       parentRoute: typeof UserLayoutRoute
     }
     '/_userLayout/dmca': {
@@ -284,14 +283,14 @@ const UserLayoutDmcaRouteRouteWithChildren =
 
 interface UserLayoutRouteChildren {
   UserLayoutDmcaRouteRoute: typeof UserLayoutDmcaRouteRouteWithChildren
-  UserLayoutEmailGenerationRoute: typeof UserLayoutEmailGenerationRoute
+  UserLayoutFindPolicyRoute: typeof UserLayoutFindPolicyRoute
   UserLayoutIndexRoute: typeof UserLayoutIndexRoute
   UserLayoutAdminIndexRoute: typeof UserLayoutAdminIndexRoute
 }
 
 const UserLayoutRouteChildren: UserLayoutRouteChildren = {
   UserLayoutDmcaRouteRoute: UserLayoutDmcaRouteRouteWithChildren,
-  UserLayoutEmailGenerationRoute: UserLayoutEmailGenerationRoute,
+  UserLayoutFindPolicyRoute: UserLayoutFindPolicyRoute,
   UserLayoutIndexRoute: UserLayoutIndexRoute,
   UserLayoutAdminIndexRoute: UserLayoutAdminIndexRoute,
 }
