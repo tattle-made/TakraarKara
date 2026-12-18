@@ -28,7 +28,7 @@ export const Route = createFileRoute("/_userLayout")({
 })
 
 const TOOL_LINKS = [
-  { to: "/emailGeneration", label: "Write Email", icon: Mail },
+  { to: "/find-policy", label: "Find Policy", icon: Mail },
   { to: "/dmca", label: "DMCA", icon: Gavel },
 ] as const
 
