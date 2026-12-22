@@ -6,8 +6,7 @@ import {
   redirect,
   useNavigate,
 } from "@tanstack/react-router"
-// import { Gavel, Mail, Shield } from "lucide-react" -- Mail is not used for now as the find-policy button is hidden temporarily
-import { Gavel, Shield } from "lucide-react"
+import { Gavel, Mail, Shield } from "lucide-react"
 import apiClient from "@/lib/apiClient"
 import { useLogoutMutation } from "@/queries/auth.query"
 import { currentUserQueryOptions } from "@/queries/user.query"
@@ -29,7 +28,7 @@ export const Route = createFileRoute("/_userLayout")({
 })
 
 const TOOL_LINKS = [
-  // { to: "/find-policy", label: "Find Policy", icon: Mail },
+  { to: "/find-policy", label: "Find Policy", icon: Mail },
   { to: "/dmca", label: "DMCA", icon: Gavel },
 ] as const
 
